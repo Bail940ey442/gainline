@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gainline: train with friends, live</title><link rel="icon" href="/gainline/favicon.png"><link rel="apple-touch-icon" href="/gainline/apple-touch-icon.png">
-<meta name="description" content="Watch friends train live, challenge them head to head, and follow a plan built for you. Use a creator's code for 10% off your first year.">
+<meta name="description" content="Watch friends train live, challenge them head to head, and follow a plan built for you. Use a creator's code for 10% off your first year of Gainline yearly.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>
 :root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#a1a1a6}
@@ -14,40 +14,81 @@ main{max-width:520px;margin:0 auto;padding:56px 20px;text-align:center}
 h1{font-size:38px;line-height:1.1;margin:24px 0 8px}
 p{color:var(--muted)}
 .card{background:var(--card);border-radius:22px;padding:22px;margin-top:28px}
-.code{font-size:40px;font-weight:900;letter-spacing:.08em;margin:6px 0}
+.code{font-size:clamp(22px,8vw,40px);font-weight:900;letter-spacing:.04em;line-height:1.2;margin:6px 0;overflow-wrap:anywhere}
+.code.long{font-size:clamp(17px,5.4vw,34px);letter-spacing:0}
 button,.store{display:inline-block;font:inherit;font-weight:700;border:0;border-radius:999px;padding:14px 22px;background:#fff;color:#000;text-decoration:none;cursor:pointer;margin-top:10px}
 button.ghost{background:transparent;color:#fff;border:1px solid #444}
-ol{text-align:left;color:var(--muted);padding-left:20px}
+.card p,ol{overflow-wrap:anywhere}
+ol{text-align:left;color:var(--muted);padding-left:20px;margin:8px 0 0}
+.card strong{color:var(--text)}
+.card h2{font-size:17px;margin:24px 0 0;text-align:left}
+.ad{font-size:14px;margin:0 0 16px;padding:8px 12px;border:1px solid #444;border-radius:12px;color:var(--text)}
+.big{display:block;width:100%;font-size:20px;padding:16px 22px}
+.fine{font-size:14px;text-align:left;margin:16px 0 0}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.store:not(.big){margin-top:18px}
+.second{background:transparent;color:#fff;border:1px solid #444}
+/* Someone on a computer: the discount has to be redeemed on their iPhone. */
+.computer{display:none}
+@media (hover:hover) and (pointer:fine){.computer{display:block}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body><main>
-<img class="icon" src="/gainline/icon.png" alt="Gainline app icon" width="88" height="88">
+<svg class="icon" viewBox="0 0 256 256" width="88" height="88" role="img" aria-label="Gainline app icon"><rect width="256" height="256"/><path d="M70 128 128 70l58 58M70 186l58-58 58 58" fill="none" stroke="#fff" stroke-width="29" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <h1>Train with friends.<br>Live.</h1>
 <p>Watch friends lift in real time, cheer every set, challenge them head to head, and follow a plan built for you. For iPhone and Apple Watch.</p>
 <div class="card" id="codeCard" hidden>
-  <p style="margin:0">Your code for <strong style="color:#fff">10% off your first year</strong></p>
+  <p class="ad"><strong>Ad:</strong> the creator may earn a commission if you subscribe with this code.</p>
+  <p style="margin:0">Code</p>
   <div class="code" id="code"></div>
-  <button class="ghost" id="copy">Copy code</button>
-  <ol>
-    <li>Download Gainline.</li>
-    <li>Answer a few questions to get your plan.</li>
-    <li>On the next screen tap <strong>Have a code?</strong> and enter <strong id="code2"></strong>.</li>
+  <a class="store big" id="redeem" href="https://apps.apple.com/app/id6830128454">Redeem code</a>
+  <ol style="margin-top:20px">
+    <li>Tap <strong>Redeem code</strong>. The App Store opens with your code filled in, and asks you to download Gainline first if you don't have it.</li>
+    <li>Check the price it shows and confirm.</li>
+    <li>Open <strong>Gainline</strong>. Your subscription is ready.</li>
   </ol>
+  <p class="fine">Creators' codes give 10% off the first year of the yearly plan (yearly only), for new and returning subscribers. If you're eligible for the free week, it comes first. After the first year it renews at the full yearly price until you cancel. The App Store shows you the price before you confirm.</p>
+  <h2>Or enter it in the app</h2>
+  <ol>
+    <li>Download Gainline and answer a few questions.</li>
+    <li>On the subscription screen, tap <strong>Redeem a code</strong> at the bottom.</li>
+    <li>Enter <strong id="code2"></strong>.</li>
+  </ol>
+  <p class="fine computer">On a computer? Open this page on your iPhone to redeem the code.</p>
+  <div class="row" style="margin-top:10px">
+    <button class="ghost" id="copy">Copy code</button>
+    <button class="ghost computer" id="copyLink">Copy link</button>
+  </div>
 </div>
-<a class="store" href="https://apps.apple.com/app/id6830128454">Download on the App Store</a>
-<p style="font-size:14px;margin-top:28px"><a href="../" style="color:var(--muted)">Support</a> · <a href="../privacy-policy.html" style="color:var(--muted)">Privacy</a></p>
+<div class="card" id="noCode">
+  <p style="margin:0"><span id="badCode" hidden>This link doesn't have a valid code in it. </span>Have a creator's code for <strong>10% off your first year</strong> of Gainline yearly? Download Gainline, then on the subscription screen tap <strong>Redeem a code</strong> and enter it.</p>
+</div>
+<a class="store" id="store" href="https://apps.apple.com/app/id6830128454">Download on the App Store</a>
+<p style="font-size:14px;margin-top:28px"><a href="../" style="color:var(--muted)">Support</a> · <a href="../privacy-policy.html" style="color:var(--muted)">Privacy</a> · <a href="../terms.html" style="color:var(--muted)">Terms</a></p>
 <script>
-// The link is …/c/?JAMES (or ?code=JAMES).
+const $ = id => document.getElementById(id);
+// The link is …/c/?JAMES (or ?code=JAMES). Other things apps add to links (fbclid=…, utm_source=…)
+// have a value, so the code is the first part without one. Only a whole code counts: nothing is
+// stripped or cut to fit, because that could turn it into somebody else's code.
 const params = new URLSearchParams(location.search);
-const raw = params.get("code") || location.search.slice(1).split("&")[0];
-const code = decodeURIComponent(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
-if (code.length >= 3) {
-  document.getElementById("code").textContent = code;
-  document.getElementById("code2").textContent = code;
-  document.getElementById("codeCard").hidden = false;
-  document.getElementById("copy").onclick = async () => {
-    try { await navigator.clipboard.writeText(code); document.getElementById("copy").textContent = "Copied"; } catch {}
-  };
+const raw = (params.get("code") || [...params].find(([, value]) => value === "")?.[0] || "").trim().toUpperCase();
+const code = /^[A-Z0-9]{3,16}$/.test(raw) ? raw : "";
+if (code) {
+  $("code").textContent = code;
+  $("code2").textContent = code;
+  $("code").classList.toggle("long", code.length > 9); // kept on one line even on the smallest phone
+  $("redeem").href = "https://apps.apple.com/redeem?ctx=offercodes&id=6830128454&code=" + encodeURIComponent(code);
+  const copy = (button, text) => { button.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; } catch { prompt("Copy this:", text); }
+  }; };
+  copy($("copy"), code);
+  copy($("copyLink"), location.origin + location.pathname + "?" + code);
+  $("codeCard").hidden = false;
+  $("noCode").hidden = true;
+  $("store").classList.add("second");
+} else if (raw) {
+  $("badCode").hidden = false;
 }
 </script>
 </main></body></html>

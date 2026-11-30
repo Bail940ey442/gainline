@@ -31,6 +31,20 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
 td.num,th.num{text-align:right}
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--line)}
 .owed{color:var(--warn);font-weight:700}
+td .sub{font-size:13px;color:var(--muted)}td .sub.warn,.pill.warn{color:var(--warn)}
+/* Each creator is two rows: their numbers, then the buttons. On a phone the numbers stack. */
+tr.numbers td{border-bottom:0;padding-bottom:4px}td.name{white-space:normal;overflow-wrap:anywhere;min-width:150px}
+td.actions{white-space:normal;padding:0 0 8px}td.actions button:first-child{padding-left:0}
+th:first-child,td:first-child{padding-left:0}
+@media (max-width:760px){
+  thead{display:none}table,tbody,tr,td{display:block}
+  tr.numbers td{padding:3px 0}tr.numbers td.name{padding:14px 0 6px}
+  tr.numbers td[data-label]{display:flex;justify-content:space-between;align-items:baseline;gap:16px;text-align:right}
+  tr.numbers td[data-label]::before{content:attr(data-label);color:var(--muted)}
+  td.actions{padding-bottom:14px}
+}
+.notes{font-size:14px}.notes p{margin:10px 0 0}.notes strong{color:var(--text)}
+#appleErrors p,#awaitingRates p{margin:12px 0 0;overflow-wrap:anywhere}
 #message{min-height:1.5em;margin-top:8px}
 .ok{color:var(--good)}.err{color:var(--warn)}
 </style>
@@ -38,7 +52,7 @@ td.num,th.num{text-align:right}
 <body><main>
 <h1>Gainline</h1>
 <nav id="tabs" class="row" style="margin:12px 0 4px" hidden><button class="ghost" data-tab="creators" style="font-weight:800">Creators</button><button class="ghost" data-tab="feedback">Feedback <span id="newCount" class="pill"></span></button></nav>
-<p class="muted">Gainline's creator codes: who's bringing in subscribers, what they've earned and what you owe. Earnings are a share of what you receive after Apple's cut and VAT (estimated in GBP; Apple's monthly payment report is exact).</p>
+<p class="muted">Gainline's creator codes: who's bringing in subscribers, what they've earned and what you owe. A creator earns their share of the price of each customer's first payment after signing up with their code (£26.99 at 10% is £2.70). Renewals and refunded sales earn nothing.</p>
 
 <section id="login" class="card" hidden>
   <h2>Sign in</h2>
@@ -83,17 +97,26 @@ td.num,th.num{text-align:right}
       <label style="width:90px">Share %<input id="share" type="number" min="0" max="50" step="0.5" value="10"></label>
       <button>Add</button>
     </form>
-    <p class="muted" style="font-size:14px;margin-bottom:0">Their code gives users 10% off the first year of the yearly plan (Apple's offer code) and credits the creator on any plan.</p>
+    <p class="muted" style="font-size:14px;margin-bottom:0">This makes the creator their own Apple offer, named after their code, with the code on it: 10% off the first year of the yearly plan (yearly only). It can take two minutes, and Apple says a new code can take up to an hour to work.</p>
+    <p class="muted" style="font-size:14px;margin-bottom:0">Apple allows 10 active offers on the yearly plan. The template offer takes one while it's on, so that's 9 creators (10 without it), counting paused ones. Switching an offer off in App Store Connect to make room can't be undone.</p>
     <div id="message"></div>
   </div>
 
   <div class="card">
-    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">All creators</h2><div><button class="ghost" id="attach">Attach Apple discounts</button><button class="ghost" id="refresh">Refresh</button></div></div>
+    <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">All creators</h2><div><button class="ghost" id="attach">Finish Apple offers</button><button class="ghost" id="refresh">Refresh</button></div></div>
     <div class="scroll"><table>
-      <thead><tr><th>Creator</th><th>Code</th><th>10% off</th><th class="num">Share</th><th class="num">Code uses</th><th class="num">Subscribed</th><th class="num">Paying</th><th class="num">Active</th><th class="num">Earned</th><th class="num">Paid</th><th class="num">Owed</th><th></th></tr></thead>
+      <thead><tr><th>Creator</th><th>Apple offer</th><th class="num">Share</th><th class="num">Signed up</th><th class="num">Sales</th><th class="num">Active</th><th class="num">Earned</th><th class="num">Paid</th><th class="num">Owed</th><th class="num">Tests</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
-    <p class="muted" style="font-size:14px">"10% off: Pending" means Apple hasn't accepted the code for its discount yet. Apple only allows that once Gainline is live and the subscription is approved; until then the code still credits the creator. After launch, press Attach Apple discounts. Subscribed counts free trials too. Paying means they paid at least once. A refund takes the earnings back.</p>
+    <div id="appleErrors"></div>
+    <div id="awaitingRates"></div>
+    <div class="notes muted">
+      <p><strong>Apple offer.</strong> Ready means the creator's own offer and the code on it were both made. Unfinished means something is missing: press Finish Apple offers, as often as needed. Don't send out the link before it's Ready. An offer switched off later in App Store Connect still shows as Ready here.</p>
+      <p><strong>Signed up</strong> counts free weeks too. <strong>Sales</strong> are first payments that haven't been refunded in full; only these earn, once per customer and creator. Someone who comes back and buys with another creator's code is a sale for that creator. Someone who doesn't pay after their free week and buys again later with no code is nobody's sale. (A renewal Apple collects after retrying a failed payment still counts.) A refund takes the earnings back (a partial one takes back its part), so Owed can go below zero if you've already paid out; if Apple reverses the refund they come back. <strong>Awaiting rate</strong> means it was paid in another currency and there's no exchange rate for that day yet, so it earns nothing for now. Refresh tries again, except that the European Central Bank doesn't publish some currencies (dirhams, riyals and others): those need a rate entered by hand, under the table.</p>
+      <p><strong>Tests</strong> are sandbox and TestFlight purchases credited to the code. They never earn. To test, make sandbox codes in App Store Connect on that creator's own offer.</p>
+      <p><strong>Pausing</strong> means sign-ups from then on never earn, even after you resume, but Apple's code still gives customers the discount. People who signed up before the pause still earn the creator their first payment, including anyone in their free week. A new share only applies to sign-ups after you change it.</p>
+      <p><strong>Friends.</strong> Someone who saved a friend's code in an older version and then redeemed a creator's code counts for both: the friend's free month and the creator's share.</p>
+    </div>
   </div>
 </section>
 
@@ -101,7 +124,7 @@ td.num,th.num{text-align:right}
 const SUPABASE = "https://dgncznswtxudxndubxrd.supabase.co";
 const KEY = "sb_publishable_m_cLS71u8KLJ-C67vG8U_Q_pjMyUjPZ";
 const SITE = "https://bail940ey442.github.io/gainline";
-const gbp = n => "£" + Number(n || 0).toFixed(2);
+const gbp = n => (Number(n) < 0 ? "−£" : "£") + Math.abs(Number(n || 0)).toFixed(2);
 const $ = id => document.getElementById(id);
 
 // A small text/element helper so names never go in as HTML.
@@ -193,7 +216,7 @@ async function api(route, body = {}) {
     if (key) showKeyBox(wait);
     throw new Error(wait);
   }
-  if (!r.ok) throw new Error(j.error || "Something went wrong.");
+  if (!r.ok) throw Object.assign(new Error(j.error || "Something went wrong."), { status: r.status });
   return j;
 }
 
@@ -228,36 +251,100 @@ document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
   showTab();
   if (tab === "feedback") loadFeedback().catch(() => {});
 });
-function say(text, good) { const m = $("message"); m.textContent = text; m.className = good ? "ok" : "err"; }
+function say(text, good) { const m = $("message"); m.textContent = text; m.className = good ? "ok" : "err"; m.scrollIntoView({ block: "nearest" }); }
 async function copy(text, what) { try { await navigator.clipboard.writeText(text); say(`${what} copied.`, true); } catch { prompt(`Copy the ${what.toLowerCase()}:`, text); } }
 
 // ---- Dashboard ----
 async function load() {
-  const { creators } = await api("stats");
+  const { creators, awaiting } = await api("stats");
   $("login").hidden = true; $("keyBox").hidden = true; $("tabs").hidden = false;
   showTab();
   loadFeedback().catch(() => {});
   const sum = k => creators.reduce((t, c) => t + Number(c[k] || 0), 0);
   $("totals").replaceChildren(
-    ...[["Creators", creators.length], ["Paying subscribers", sum("paying")], ["Active now", sum("active_subscribers")],
-        ["Their earnings", gbp(sum("earned_gbp"))], ["Owed now", gbp(sum("owed_gbp"))]]
+    ...[["Creators", creators.length], ["Sales", sum("sales")], ["Active now", sum("active_subscribers")],
+        ["Their earnings", gbp(sum("earned_gbp"))], ["Owed now", gbp(sum("owed_gbp"))],
+        ...(sum("awaiting_rate") ? [["Awaiting rate", sum("awaiting_rate")]] : []),
+        ...(sum("sandbox_credits") ? [["Test credits", sum("sandbox_credits")]] : [])]
       .map(([t, v]) => el("div", { class: "tile" }, el("span", { class: "muted" }, t), el("b", {}, v))));
-  $("rows").replaceChildren(...creators.map(c => el("tr", {},
-    el("td", {}, el("strong", {}, c.name), c.active ? "" : el("span", { class: "pill", style: "margin-left:6px" }, "Paused"), el("div", { class: "muted", style: "font-size:13px" }, c.email || "")),
-    el("td", {}, c.code || "–"),
-    el("td", {}, c.apple_discount ? "Yes" : el("span", { class: "pill" }, "Pending")),
-    el("td", { class: "num" }, `${Math.round(c.revenue_share * 1000) / 10}%`),
-    el("td", { class: "num" }, c.code_uses), el("td", { class: "num" }, c.subscriptions),
-    el("td", { class: "num" }, c.paying), el("td", { class: "num" }, c.active_subscribers),
-    el("td", { class: "num" }, gbp(c.earned_gbp)), el("td", { class: "num" }, gbp(c.paid_gbp)),
-    el("td", { class: "num" + (Number(c.owed_gbp) > 0 ? " owed" : "") }, gbp(c.owed_gbp)),
-    el("td", {},
-      el("button", { class: "ghost", onclick: () => copy(`${SITE}/c/?${c.code}`, "Creator link") }, "Link"),
-      el("button", { class: "ghost", onclick: () => copy(`${SITE}/creator/#t=${c.link_token}`, "Stats page link") }, "Stats page"),
+  const sub = (text, warn) => el("div", { class: "sub" + (warn ? " warn" : "") }, text);
+  const cell = (label, ...children) => el("td", { class: "num", "data-label": label }, el("div", {}, ...children));
+  $("rows").replaceChildren(...creators.flatMap(c => [el("tr", { class: "numbers" },
+    el("td", { class: "name" }, el("strong", {}, c.name), c.active ? "" : el("span", { class: "pill", style: "margin-left:6px" }, "Paused"),
+      sub(c.code || "No code"), c.email ? sub(c.email) : ""),
+    el("td", { "data-label": "Apple offer" }, el("div", {}, c.apple_ready ? "Ready" : el("span", { class: "pill warn" }, "Unfinished"))),
+    cell("Share", `${Math.round(c.revenue_share * 1000) / 10}%`),
+    cell("Signed up", c.subscriptions),
+    cell("Sales", c.sales, Number(c.sales_refunded) ? sub(`${c.sales_refunded} refunded`) : "",
+      Number(c.awaiting_rate) ? sub(`${c.awaiting_rate} awaiting rate`, true) : ""),
+    cell("Active", c.active_subscribers),
+    cell("Earned", gbp(c.earned_gbp), Number(c.sales_gbp) ? sub(`of ${gbp(c.sales_gbp)}`) : ""),
+    cell("Paid", gbp(c.paid_gbp)),
+    cell("Owed", el("span", { class: Number(c.owed_gbp) ? "owed" : "" }, gbp(c.owed_gbp))),
+    cell("Tests", c.sandbox_credits, c.last_sandbox_credit ? sub(new Date(c.last_sandbox_credit).toLocaleDateString()) : "")),
+  el("tr", {}, el("td", { class: "actions", colspan: 10 },
+      el("button", { class: "ghost", onclick: () => copyLink(c) }, "Link"),
+      el("button", { class: "ghost", onclick: () => copyStats(c) }, "Stats page"),
       el("button", { class: "ghost", onclick: () => newStatsLink(c) }, "New stats link"),
       el("button", { class: "ghost", onclick: () => payout(c) }, "Record payout"),
-      el("button", { class: "ghost", onclick: () => toggle(c) }, c.active ? "Pause" : "Resume")))));
+      el("button", { class: "ghost", onclick: () => toggle(c) }, c.active ? "Pause" : "Resume")))]));
+  $("appleErrors").replaceChildren(...creators.filter(c => !c.apple_ready).map(c => el("p", {},
+    el("strong", {}, c.code || c.name), `: ${c.apple_error ? appleText(c.apple_error) : "Apple's offer isn't finished yet."}`,
+    c.active ? el("button", { class: "ghost", onclick: e => finishApple({ id: c.creator_id }, e.target) }, "Finish") : " Resume them first, then finish it.")));
+  showAwaiting(awaiting);
 }
+
+// One line for each currency and day a sale is waiting for.
+function showAwaiting(list) {
+  $("awaitingRates").replaceChildren(...(list || []).map(w => el("p", {},
+    el("strong", {}, `${w.currency || "Unknown currency"}, ${new Date(w.day + "T00:00:00Z").toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })}`),
+    `: ${Number(w.sales) === 1 ? "1 sale" : `${w.sales} sales`} (${Number(w.total || 0).toFixed(2)} in all) awaiting a rate.`,
+    w.can_set ? el("button", { class: "ghost", onclick: () => setRate(w) }, "Enter rate") : w.currency ? " That day's rate isn't final yet." : "")));
+}
+// A rate can't be changed afterwards, so what it makes the sales worth is shown before it is saved.
+async function setRate(w) {
+  const rate = (prompt(`How many pounds was 1 ${w.currency} worth on ${w.day}? For example 0.2123. The European Central Bank publishes most currencies and Refresh fetches those by itself, so only enter one it doesn't.`, "") || "").trim();
+  if (!rate) return;
+  if (!/^\d{1,2}(\.\d{1,12})?$/.test(rate) || !(Number(rate) > 0 && Number(rate) <= 20)) { say("Enter a number, for example 0.2123."); return; }
+  if (!confirm(`At ${rate}, ${w.currency} ${Number(w.total).toFixed(2)} is ${gbp(Number(w.total) * Number(rate))}. Save it? It can't be changed afterwards.`)) return;
+  try { await api("rates/set", { currency: w.currency, day: w.day, rate }); await load(); say(`Rate saved for ${w.currency} on ${w.day}.`, true); }
+  catch (e) { say(e.message); }
+}
+
+// The server's messages call the button by its old name.
+const appleText = text => String(text ?? "").replaceAll("Attach Apple discounts", "Finish Apple offers");
+
+// A link sent out early would take people to a code Apple doesn't know.
+async function copyLink(c) {
+  if (!c.apple_ready && !confirm(`${c.code}'s Apple offer isn't finished, so the code doesn't work yet. Copy the link anyway?`)) return;
+  await copy(`${SITE}/c/?${c.code}`, "Creator link");
+}
+
+// The stats page tells the creator to wait, so this is only a reminder.
+async function copyStats(c) {
+  if (!c.apple_ready && !confirm(`${c.code}'s Apple offer isn't finished, so their stats page says the code isn't live yet. Copy the stats page link anyway?`)) return;
+  await copy(`${SITE}/creator/#t=${c.link_token}`, "Stats page link");
+}
+
+// Carries on with every unfinished creator (or the one with this id). The server skips paused ones
+// and changes nothing on a finished one, so pressing it again is always safe.
+async function finishApple(body, button) {
+  button.disabled = true;
+  say("Asking Apple. This can take two minutes.", true);
+  try {
+    const { results } = await api("creators/attach-apple", body);
+    const done = results.filter(r => r.ok).length;
+    const failed = results.filter(r => !r.ok).map(r => `${r.code}: ${appleText(r.error)}`).join(" ");
+    const text = results.length === 0 ? "Nothing to finish (paused creators are skipped)."
+      : done === results.length ? `${results.map(r => r.code).join(", ")} ready.` : `${done} of ${results.length} ready. ${failed}`;
+    await load();
+    say(text, done === results.length);
+  } catch (e) { say(noAnswer(e, "Press Finish Apple offers to carry on.")); }
+  finally { button.disabled = false; }
+}
+
+// No answer from the server (a TypeError from fetch), or it stopped half way (5xx): it may still have done the work.
+const noAnswer = (e, next) => e instanceof TypeError || e.status >= 500 ? `The server didn't finish answering, but may have done some of it. Wait a few minutes, then Refresh. ${next}` : e.message;
 
 async function payout(c) {
   const amount = prompt(`Record a payout to ${c.name} in pounds (owed: ${gbp(c.owed_gbp)}):`, Number(c.owed_gbp) > 0 ? Number(c.owed_gbp).toFixed(2) : "");
@@ -278,7 +365,7 @@ async function newStatsLink(c) {
 }
 
 async function toggle(c) {
-  if (c.active && !confirm(`Pause ${c.name}? Their code stops working in the app. Earnings so far stay.`)) return;
+  if (c.active && !confirm(`Pause ${c.name}? Sign-ups with ${c.code} from now until you resume never earn them anything, but Apple's code still gives customers 10% off. Earnings so far stay, and people who have already signed up, free weeks included, still count.`)) return;
   try { await api("creators/update", { id: c.creator_id, active: !c.active }); load(); } catch (e) { say(e.message); }
 }
 
@@ -287,21 +374,19 @@ $("code").oninput = () => { $("code").dataset.touched = "1"; $("code").value = $
 $("addForm").onsubmit = async e => {
   e.preventDefault();
   const btn = e.submitter; btn.disabled = true;
+  const name = $("name").value.trim();
+  say("Adding them and making their Apple offer. This can take two minutes.", true);
   try {
-    const r = await api("creators/create", { name: $("name").value, email: $("cemail").value, code: $("code").value, share: Number($("share").value) / 100 });
-    say(`${$("name").value} added with code ${r.code}.` + (r.appleDiscount ? " Apple's 10% off is attached." : ` ${r.appleError || ""}`), r.appleDiscount);
-    e.target.reset(); delete $("code").dataset.touched; load();
-  } catch (err) { say(err.message); } finally { btn.disabled = false; }
+    const r = await api("creators/create", { name, email: $("cemail").value, code: $("code").value, share: Number($("share").value) / 100 });
+    const text = (r.resumed ? `${name} was already added with code ${r.code}.` : `${name} added with code ${r.code}.`) +
+      (r.appleDiscount ? " Their Apple offer is ready." : ` Their Apple offer isn't finished: ${appleText(r.appleError)}`);
+    e.target.reset(); delete $("code").dataset.touched;
+    await load().catch(() => {});
+    say(text, r.appleDiscount);
+  } catch (err) { say(noAnswer(err, "If they're missing or unfinished, press Add again with the same name and code.")); } finally { btn.disabled = false; }
 };
 $("refresh").onclick = () => load().catch(e => say(e.message));
-$("attach").onclick = async () => {
-  try {
-    const { results } = await api("creators/attach-apple");
-    const done = results.filter(r => r.ok).length;
-    say(results.length === 0 ? "Every creator already has Apple's discount." : done === results.length ? `Attached ${done}.` : `Attached ${done} of ${results.length}. ${results.find(r => !r.ok)?.error || ""}`, done === results.length);
-    load();
-  } catch (e) { say(e.message); }
-};
+$("attach").onclick = e => finishApple({}, e.target);
 
 // If nothing could be shown (the server couldn't be reached), say so instead of leaving a blank page.
 const firstLoadFailed = () => { if ($("login").hidden && $("keyBox").hidden && $("tabs").hidden) showLogin("Couldn't load the dashboard. Reload the page to try again."); };

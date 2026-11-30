@@ -11,15 +11,16 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 -apple-system,system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:40px 16px 64px}
-h1{font-size:32px;margin:0 0 4px}.muted{color:var(--muted)}
+h1{font-size:32px;line-height:1.2;margin:0 0 4px;overflow-wrap:anywhere}.muted{color:var(--muted)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:20px}
 .tile{background:var(--card);border-radius:16px;padding:16px}
-.tile b{display:block;font-size:28px;font-variant-numeric:tabular-nums}
+.tile b{display:block;font-size:28px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .card{background:var(--card);border-radius:18px;padding:20px;margin-top:16px}
-.code{font-size:28px;font-weight:800;letter-spacing:.06em}
+.code{font-size:clamp(18px,6vw,28px);font-weight:800;letter-spacing:.06em;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+[hidden]{display:none!important}
 button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:9px 16px;background:var(--accent);color:#fff;cursor:pointer}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-td{padding:8px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right}
+td{padding:8px 0;border-bottom:1px solid var(--line)}td:last-child:not(:only-child){text-align:right}
 </style>
 </head>
 <body><main>
@@ -29,16 +30,19 @@ td{padding:8px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:ri
   <div class="card">
     <span class="muted">Your code</span>
     <div class="row" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="code" id="code"></span><button id="copyLink">Copy your link</button></div>
-    <p class="muted" style="margin-bottom:0">Your followers get 10% off their first year of Gainline yearly with your code. You earn <strong id="share"></strong> of what Gainline receives from every subscriber you bring in, for as long as they stay subscribed.</p>
+    <p class="muted" id="deal" style="margin-bottom:0">Your followers get 10% off their first year of Gainline yearly with your code. <span id="earn">You earn <strong id="share"></strong> of the price they pay for that first year, when they pay it.</span></p>
+    <p id="notLive" style="margin-bottom:0" hidden><strong>Your code isn't live yet.</strong> Don't post it until this page shows your link.</p>
+    <p id="adRule" style="margin-bottom:0"><strong>Posts with your code or link are advertising.</strong> Start them with "Ad" (UK rules), where people see it before they tap anything. "Paid partnership" or "affiliate" on its own may not be enough.</p>
   </div>
   <div class="tiles" id="tiles"></div>
+  <p class="muted" id="awaiting" hidden></p>
   <div class="card"><strong>Payouts</strong><table><tbody id="payouts"></tbody></table></div>
-  <p class="muted" style="font-size:14px">Earnings are estimated in GBP after Apple's commission and VAT. Refunds are taken off. Subscriber identities are never shared.</p>
+  <p class="muted" style="font-size:14px">Earnings are your share of each follower's first payment after signing up with your code, rounded to the penny per sale. Free weeks and renewals don't earn. Someone who comes back and subscribes with your code counts, once. Someone who doesn't pay after their free week and comes back later without your code doesn't. A refunded sale earns nothing, and a partly refunded one earns your share of what they still paid: if you've already been paid for it, the difference comes off what's due next. A refund Apple reverses counts again. While your code is paused new sign-ups don't earn, but anyone who signed up before the pause still does. Prices in other currencies are turned into pounds at the European Central Bank's rate for that day, or the last working day before it; for currencies it doesn't publish, we set a rate by hand. Subscriber identities are never shared.</p>
 </div>
 <script>
 const SUPABASE = "https://dgncznswtxudxndubxrd.supabase.co";
 const SITE = "https://bail940ey442.github.io/gainline";
-const gbp = n => "£" + Number(n || 0).toFixed(2);
+const gbp = n => (Number(n) < 0 ? "−£" : "£") + Math.abs(Number(n || 0)).toFixed(2);
 const $ = id => document.getElementById(id);
 // The private token comes after the # so it is never sent to the web host. Older links carry it
 // as ?t=; those still work and are moved behind the # in the address bar and history.
@@ -53,7 +57,15 @@ fetch(`${SUPABASE}/functions/v1/creator`, { method: "POST", headers: { "Content-
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't load your stats."); return j; })
   .then(s => {
     $("title").textContent = `Hi ${s.name.split(" ")[0]}`;
-    $("intro").textContent = s.active ? "Here's how your Gainline code is doing." : "Your code is paused at the moment. Earnings so far are below.";
+    // An older server doesn't say whether Apple knows the code yet.
+    const live = s.appleReady !== false;
+    $("intro").textContent = !s.active ? "Your code is paused at the moment, so new sign-ups don't earn. People who signed up before that still do. Earnings so far are below."
+      : live ? "Here's how your Gainline code is doing." : "Your code is being set up.";
+    $("notLive").hidden = live;
+    $("deal").hidden = $("copyLink").hidden = $("adRule").hidden = !live;
+    $("earn").hidden = !s.active;
+    // Paused: nothing new earns, so there is nothing to send people to.
+    if (!s.active) $("copyLink").hidden = $("deal").hidden = $("adRule").hidden = true;
     $("code").textContent = s.code;
     $("share").textContent = `${Math.round(s.share * 1000) / 10}%`;
     $("copyLink").onclick = async () => {
@@ -61,8 +73,12 @@ fetch(`${SUPABASE}/functions/v1/creator`, { method: "POST", headers: { "Content-
       try { await navigator.clipboard.writeText(link); $("copyLink").textContent = "Copied"; } catch { prompt("Copy your link:", link); }
     };
     const tile = (label, value) => { const d = document.createElement("div"); d.className = "tile"; const l = document.createElement("span"); l.className = "muted"; l.textContent = label; const b = document.createElement("b"); b.textContent = value; d.append(l, b); return d; };
-    $("tiles").replaceChildren(tile("Code used", s.codeUses), tile("Signed up", s.subscriptions), tile("Paying", s.paying), tile("Active now", s.activeSubscribers),
+    $("tiles").replaceChildren(tile("Signed up", s.subscriptions), tile("First payments", s.sales ?? 0), tile("Refunded", s.refundedSales ?? 0), tile("Active now", s.activeSubscribers),
       tile("Earned", gbp(s.earnedGBP)), tile("Paid to you", gbp(s.paidGBP)), tile("Due to you", gbp(s.owedGBP)));
+    // A sale in another currency earns nothing until that day's exchange rate is known.
+    const waiting = Number(s.awaitingRate || 0);
+    $("awaiting").textContent = `${waiting} ${waiting === 1 ? "sale isn't" : "sales aren't"} in your earnings yet. ${waiting === 1 ? "It was" : "They were"} paid in another currency and will be added once we have an exchange rate for that day.`;
+    $("awaiting").hidden = waiting === 0;
     const rows = s.payouts.length ? s.payouts.map(p => { const tr = document.createElement("tr"); const a = document.createElement("td"); a.textContent = new Date(p.paid_at).toLocaleDateString(); const b = document.createElement("td"); b.textContent = gbp(p.amount_gbp); tr.append(a, b); return tr; })
       : [(() => { const tr = document.createElement("tr"); const td = document.createElement("td"); td.className = "muted"; td.textContent = "No payouts yet."; tr.append(td); return tr; })()];
     $("payouts").replaceChildren(...rows);
