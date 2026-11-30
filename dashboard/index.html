@@ -100,9 +100,10 @@ th:first-child,td:first-child{padding-left:0}
       <label style="flex:2">Name<input id="name" required maxlength="80" placeholder="James Smith"></label>
       <label style="flex:2">Email (optional)<input id="cemail" type="email" maxlength="200" placeholder="james@example.com"></label>
       <label style="flex:1">Code<input id="code" required maxlength="16" pattern="[A-Za-z0-9]{3,16}" placeholder="JAMES"></label>
-      <label style="width:90px">Share %<input id="share" type="number" min="0" max="50" step="0.5" value="10"></label>
+      <label style="width:90px">Share %<input id="share" type="number" min="0" max="50" step="0.5" value="20"></label>
       <button>Add</button>
     </form>
+    <p class="muted" id="shareHint" style="font-size:14px;margin:8px 0 0"></p>
     <p class="muted" style="font-size:14px;margin-bottom:0">This makes the creator their own Apple offer, named after their code, with the code on it: 10% off the first year of the yearly plan (yearly only). It can take two minutes, and Apple says a new code can take up to an hour to work.</p>
     <p class="muted" style="font-size:14px;margin-bottom:0">Apple allows 10 active offers on the yearly plan. The template offer takes one while it's on, so that's 9 creators (10 without it), counting paused ones. Switching an offer off in App Store Connect to make room can't be undone.</p>
     <div id="message"></div>
@@ -309,11 +310,12 @@ async function load() {
       .map(([t, v]) => el("div", { class: "tile" }, el("span", { class: "muted" }, t), el("b", {}, v))));
   const sub = (text, warn) => el("div", { class: "sub" + (warn ? " warn" : "") }, text);
   const cell = (label, ...children) => el("td", { class: "num", "data-label": label }, el("div", {}, ...children));
+  suggestShare(creators);
   $("rows").replaceChildren(...creators.flatMap(c => [el("tr", { class: "numbers" },
     el("td", { class: "name" }, el("strong", {}, c.name), c.active ? "" : el("span", { class: "pill", style: "margin-left:6px" }, "Paused"),
       sub(c.code || "No code"), c.email ? sub(c.email) : ""),
     el("td", { "data-label": "Apple offer" }, el("div", {}, c.apple_ready ? "Ready" : el("span", { class: "pill warn" }, "Unfinished"))),
-    cell("Share", `${Math.round(c.revenue_share * 1000) / 10}%`),
+    cell("Share", `${Math.round(c.revenue_share * 1000) / 10}%`, isStar(c) ? sub(`${STAR_SALES}+ sales: raise to ${STAR_SHARE}%?`, true) : ""),
     cell("Signed up", c.subscriptions),
     cell("Sales", c.sales, Number(c.sales_refunded) ? sub(`${c.sales_refunded} refunded`) : "",
       Number(c.awaiting_rate) ? sub(`${c.awaiting_rate} awaiting rate`, true) : ""),
@@ -327,6 +329,7 @@ async function load() {
       el("button", { class: "ghost", onclick: () => copyStats(c) }, "Stats page"),
       el("button", { class: "ghost", onclick: () => newStatsLink(c) }, "New stats link"),
       el("button", { class: "ghost", onclick: () => payout(c) }, "Record payout"),
+      el("button", { class: "ghost", onclick: () => changeShare(c, isStar(c) ? STAR_SHARE : undefined) }, isStar(c) ? `Raise to ${STAR_SHARE}%` : "Change share"),
       el("button", { class: "ghost", onclick: () => toggle(c) }, c.active ? "Pause" : "Resume")))]));
   $("appleErrors").replaceChildren(...creators.filter(c => !c.apple_ready).map(c => el("p", {},
     el("strong", {}, c.code || c.name), `: ${c.apple_error ? appleText(c.apple_error) : "Apple's offer isn't finished yet."}`,
@@ -404,6 +407,27 @@ async function newStatsLink(c) {
   } catch (e) { say(e.message); }
 }
 
+// Bailey's rates (30 Nov 2026): 30% for the first three creators, 20% after that, and 30% for anyone
+// who reaches 25 sales. Only a starting point: the box can be changed, and nothing changes by itself.
+// (GLTEST… and TEST are test creators and don't count.)
+const FOUNDING = 3, FOUNDING_SHARE = 30, SHARE = 20, STAR_SALES = 25, STAR_SHARE = 30;
+const isTest = c => /^(GL)?TEST/.test(c.code || "");
+function suggestShare(creators) {
+  const real = creators.filter(c => !isTest(c)).length;
+  if (!$("share").dataset.touched) $("share").value = real < FOUNDING ? FOUNDING_SHARE : SHARE;
+  $("shareHint").textContent = real < FOUNDING ? `${FOUNDING_SHARE}% for your first ${FOUNDING} creators (this would be number ${real + 1}), then ${SHARE}%.` : `${SHARE}% is the standard share.`;
+}
+const isStar = c => !isTest(c) && c.active && Number(c.sales) - Number(c.sales_refunded) >= STAR_SALES && Number(c.revenue_share) < STAR_SHARE / 100;
+async function changeShare(c, suggested) {
+  const now = Math.round(c.revenue_share * 1000) / 10;
+  const typed = prompt(`New share for ${c.name} in percent (now ${now}%). It only applies to people who sign up after you change it.`, String(suggested ?? now));
+  if (typed === null) return;
+  const value = Number(typed.trim().replace("%", ""));
+  if (typed.trim() === "" || !(value >= 0 && value <= 50)) { say("The share must be between 0 and 50."); return; }
+  if (value === now) return;
+  try { await api("creators/update", { id: c.creator_id, share: Math.round(value * 10) / 1000 }); await load(); say(`${c.name} earns ${value}% on sign-ups from now on. Let them know in writing.`, true); } catch (e) { say(e.message); }
+}
+
 async function toggle(c) {
   if (c.active && !confirm(`Pause ${c.name}? Sign-ups with ${c.code} from now until you resume never earn them anything, but Apple's code still gives customers 10% off. Earnings so far stay, and people who have already signed up, free weeks included, still count.`)) return;
   try { await api("creators/update", { id: c.creator_id, active: !c.active }); load(); } catch (e) { say(e.message); }
@@ -411,6 +435,7 @@ async function toggle(c) {
 
 $("name").oninput = () => { if (!$("code").dataset.touched) $("code").value = $("name").value.split(" ")[0].toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16); };
 $("code").oninput = () => { $("code").dataset.touched = "1"; $("code").value = $("code").value.toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+$("share").oninput = () => { $("share").dataset.touched = "1"; };
 $("addForm").onsubmit = async e => {
   e.preventDefault();
   const btn = e.submitter; btn.disabled = true;
@@ -420,7 +445,7 @@ $("addForm").onsubmit = async e => {
     const r = await api("creators/create", { name, email: $("cemail").value, code: $("code").value, share: Number($("share").value) / 100 });
     const text = (r.resumed ? `${name} was already added with code ${r.code}.` : `${name} added with code ${r.code}.`) +
       (r.appleDiscount ? " Their Apple offer is ready." : ` Their Apple offer isn't finished: ${appleText(r.appleError)}`);
-    e.target.reset(); delete $("code").dataset.touched;
+    e.target.reset(); delete $("code").dataset.touched; delete $("share").dataset.touched;
     await load().catch(() => {});
     say(text, r.appleDiscount);
   } catch (err) { say(noAnswer(err, "If they're missing or unfinished, press Add again with the same name and code.")); } finally { btn.disabled = false; }
