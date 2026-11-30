@@ -57,16 +57,16 @@ th:first-child,td:first-child{padding-left:0}
 
 <section id="login" class="card" hidden>
   <h2>Sign in</h2>
-  <p class="muted">Enter the admin email and you'll be sent a sign-in code. Only a couple of emails can be sent each hour.</p>
+  <p class="muted">Enter the admin email, then copy the link in the email and paste it here. On a Mac, right-click the link and choose Copy Link. Don't click it, and don't press and hold it on an iPhone: opening it uses it up. Only two emails can be sent each hour.</p>
   <form id="loginForm" class="row">
     <label style="flex:1">Email<input id="email" type="email" autocomplete="email" required></label>
-    <button id="sendCode">Email me a code</button>
+    <button id="sendCode">Email me a sign-in link</button>
   </form>
   <form id="codeForm" class="row" hidden>
-    <label style="flex:1">Code from the email<input id="signInCode" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required></label>
+    <label style="flex:1">Link from the email<input id="signInCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2000" required></label>
     <button>Sign in</button>
   </form>
-  <p class="muted" style="font-size:14px"><button type="button" class="ghost" id="haveCode">I already have a code</button></p>
+  <p class="muted" style="font-size:14px"><button type="button" class="ghost" id="haveCode">I already have a link</button></p>
   <p id="loginMessage" class="muted"></p>
 </section>
 
@@ -161,8 +161,16 @@ async function session() {
   return s;
 }
 
-// The code can't be used up by an email app opening links by itself, and works in any window.
-// It belongs to the address it was sent to, so the email box stays filled in.
+// The link in the email is one-time. Pasted here it signs in this window, wherever the email was read.
+// (Supabase's free plan always sends a link; a code of 6 to 10 numbers is accepted too, for the day it doesn't.)
+function signInBody(text, email) {
+  const t = text.trim();
+  if (/^\d[\d\s-]{5,20}$/.test(t)) { const token = t.replace(/[\s-]/g, ""); return email && /^\d{6,10}$/.test(token) ? { type: "email", email, token } : null; }
+  let u; try { u = new URL(t); } catch { return null; }
+  const token = u.searchParams.get("token") || "", type = u.searchParams.get("type");
+  if (u.origin !== SUPABASE || u.username || u.pathname !== "/auth/v1/verify" || type !== "magiclink" || !/^[A-Za-z0-9_-]{20,200}$/.test(token)) return null;
+  return { type, token_hash: token };
+}
 function showCodeBox() { $("codeForm").hidden = false; $("haveCode").hidden = true; $("signInCode").focus(); }
 $("haveCode").onclick = showCodeBox;
 $("loginForm").onsubmit = async e => {
@@ -172,26 +180,25 @@ $("loginForm").onsubmit = async e => {
     const r = await fetch(`${SUPABASE}/auth/v1/otp?redirect_to=${encodeURIComponent(SITE + "/dashboard/")}`, {
       method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ email: $("email").value.trim(), create_user: false }) });
-    if (r.ok) { showCodeBox(); $("loginMessage").textContent = "Check your email, then type the code here. Use the newest email."; }
+    if (r.ok) { showCodeBox(); $("loginMessage").textContent = "Check your email on this Mac, copy the link and paste it here. Use the newest email."; }
     else $("loginMessage").textContent = r.status === 429 ? "Too many emails. Wait an hour, then try again." : "Couldn't send the email. Check the address.";
   } catch { $("loginMessage").textContent = "Couldn't reach the server. Check your connection."; }
   finally { $("sendCode").disabled = false; }
 };
 $("codeForm").onsubmit = async e => {
   e.preventDefault();
-  const button = e.submitter, token = $("signInCode").value.replace(/[\s-]/g, ""), email = $("email").value.trim();
-  if (!email) { $("loginMessage").textContent = "Enter the email the code was sent to."; return; }
-  if (!/^\d{6,10}$/.test(token)) { $("loginMessage").textContent = "The code is 6 to 10 numbers."; return; }
+  const button = e.submitter, body = signInBody($("signInCode").value, $("email").value.trim());
+  if (!body) { $("loginMessage").textContent = "That isn't the sign-in link. Copy the whole link from the email and paste it again."; return; }
   if (button) button.disabled = true;
   try {
-    const r = await fetch(`${SUPABASE}/auth/v1/verify`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify({ type: "email", email, token }) });
+    const r = await fetch(`${SUPABASE}/auth/v1/verify`, { method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.access_token) {
       $("signInCode").value = "";
       saveSession({ access: j.access_token, refresh: j.refresh_token, expires: Date.now() + Number(j.expires_in || 3600) * 1000 });
       $("loginMessage").textContent = "";
       load().catch(firstLoadFailed);
-    } else $("loginMessage").textContent = r.status === 429 ? "Too many tries. Wait a few minutes." : "That code is wrong or has run out. Use the newest email.";
+    } else $("loginMessage").textContent = r.status === 429 ? "Too many tries. Wait a few minutes." : "That link has been used or has run out. Use the newest email, and don't open it on your phone first.";
   } catch { $("loginMessage").textContent = "Couldn't reach the server. Check your connection."; }
   finally { if (button) button.disabled = false; }
 };
